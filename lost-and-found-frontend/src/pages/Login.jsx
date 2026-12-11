@@ -21,7 +21,12 @@ export default function Login() {
       await login(form);
       navigate(from, { replace: true });
     } catch (err) {
-      setError(err.message || "Something went wrong. Try again.");
+      setError(
+        err.response?.data?.message ||
+        (err.request
+          ? "Can't reach the server. Please try again in a moment."
+          : "Something went wrong. Try again.")
+      );
     } finally {
       setSubmitting(false);
     }
