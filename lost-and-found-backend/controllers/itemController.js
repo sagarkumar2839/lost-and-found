@@ -5,25 +5,25 @@ const Claim = require("../models/Claim");
 // @access Public
 exports.getItems = async (req, res) => {
   try {
-    const { q, type, category } = req.query;
+    const type = req.query.type ? String(req.query.type) : "";
+    const category = req.query.category ? String(req.query.category) : "";
+    const q = req.query.q ? String(req.query.q).trim() : "";
     const filter = {};
 
-    if (type && type !== "all") {
-      filter.type = type;
-    }
-    if (category && category !== "all") {
-      filter.category = category;
-    }
+    if (type && type !== "all") filter.type = type;
+    if (category && category !== "all") filter.category = category;
     if (q) {
+      // escape regex special characters so "(" or "[" can't break the search
+      const safe = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       filter.$or = [
-        { title: { $regex: q, $options: "i" } },
-        { description: { $regex: q, $options: "i" } },
-        { location: { $regex: q, $options: "i" } },
+        { title: { $regex: safe, $options: "i" } },
+        { description: { $regex: safe, $options: "i" } },
+        { location: { $regex: safe, $options: "i" } },
       ];
     }
 
     const items = await Item.find(filter)
-      .populate("postedBy", "name email")
+      .populate("postedBy", "name")
       .sort({ createdAt: -1 });
 
     res.status(200).json(formatItems(items));
@@ -32,12 +32,14 @@ exports.getItems = async (req, res) => {
   }
 };
 
+
+
 // @route  GET /api/items/mine
 // @access Private
 exports.getMyItems = async (req, res) => {
   try {
     const items = await Item.find({ postedBy: req.user._id })
-      .populate("postedBy", "name email")
+      .populate("postedBy", "name")
       .sort({ createdAt: -1 });
 
     res.status(200).json(formatItems(items));
@@ -221,7 +223,6 @@ function formatItem(item) {
     image: item.image,
     postedBy: {
       name: item.postedBy?.name || "Unknown",
-      contact: item.postedBy?.email || "",
     },
     status: item.status,
     createdAt: item.createdAt,
